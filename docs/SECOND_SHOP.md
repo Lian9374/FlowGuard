@@ -44,6 +44,8 @@ adapters.py集中路由、登录标签、行定位、表单/请求规范化、�
 
 本机证据在artifacts/adapter-check-87e3e211/summary.json、artifacts/shop-console-7e2c0720/summary.json和artifacts/adapter-preview-build.log。接入调试中的标签变量、路由冲突失败报告也保留在旧目录；最终验收使用上述独立批次。没有覆盖历史数据库、冻结或Release。
 
+安全修复后再次完整运行：CLI 12条结果一致，证据为artifacts/adapter-security-regression/adapter-check-eee737f7/summary.json；重建容器后网页4条结果一致，证据为artifacts/shop-console-481f4a3c/summary.json。Harbor安全cookie在本机回环HTTP浏览器环境下登录通过。CI依赖固定版本且验证wheel哈希，Windows/Linux单测、前端、浏览器smoke、双商城重启验收和SonarCloud均已通过；见 [PR #2](https://github.com/Lian9374/FlowGuard/pull/2)。Compose为Nginx增加API依赖重启，防止API重建换地址后控制台仍连接旧地址。
+
 ```powershell
 python scripts/validate_adapters.py
 python scripts/validate_shop_console.py --url http://localhost:8080

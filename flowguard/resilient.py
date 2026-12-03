@@ -7,12 +7,11 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import closing
 from datetime import datetime, timezone
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import TypedDict
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 import uvicorn
 from langgraph.checkpoint.sqlite import SqliteSaver

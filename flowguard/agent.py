@@ -2,11 +2,10 @@
 import json
 import time
 import uuid
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-from .browser import observe
 from .providers import parse_action, provider_for, task_for
 
 

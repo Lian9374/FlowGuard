@@ -11,8 +11,7 @@ from http.client import HTTPConnection
 import uvicorn
 
 from .browser import execute
-from .checker import evaluate, read_product
-from .shop import create_app, initialize
+from .checker import evaluate
 from .adapters import get_adapter
 from .agent import execute_agent
 from .providers import provider_for, parse_action

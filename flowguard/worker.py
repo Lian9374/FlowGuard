@@ -13,7 +13,6 @@ from psycopg.types.json import Jsonb
 from . import console_store as store
 from .durable import run_lock
 from .resilient import Runtime, run_locked, save_json
-from .shop import initialize
 from .adapters import get_adapter
 
 
