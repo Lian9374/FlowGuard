@@ -14,7 +14,9 @@ args=parser.parse_args()
 root=(args.output/('adapter-check-'+uuid.uuid4().hex[:8])).resolve()
 root.mkdir(parents=True)
 rows=[]
-for shop in args.shops:
+for shop in ('classic','harbor'):
+    if shop not in args.shops:
+        continue
     cases=[('script','healthy',0),('agent','healthy',0),('resilient','healthy',0),('resilient','wrong-stock-display',1),('resilient','create-response-timeout',0),('resilient','crash-after-create',86)]
     for engine,scenario,expected_exit in cases:
         output=root/f'{shop}-{engine}-{scenario}'

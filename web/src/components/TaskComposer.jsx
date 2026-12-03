@@ -28,7 +28,7 @@ export function TaskComposer({
         rows={3}
       />
       <label>
-        测试商城
+        测试商城{" "}
         <select
           aria-label="测试商城"
           value={shop}

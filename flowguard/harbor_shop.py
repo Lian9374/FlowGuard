@@ -29,7 +29,7 @@ def create_app(path, scenario):
     @app.post('/session/access')
     async def access(request:Request):
         if await request.json()!={'operator':'operator','passcode':'harbor-demo'}:return HTMLResponse('Access denied',401)
-        token=secrets.token_urlsafe(32);sessions.add(token);response=HTMLResponse('Accepted');response.set_cookie('harbor_session',token,httponly=True,samesite='strict');return response
+        token=secrets.token_urlsafe(32);sessions.add(token);response=HTMLResponse('Accepted');response.set_cookie('harbor_session',token,httponly=True,secure=True,samesite='strict');return response
     @app.get('/staff/items')
     def inventory(request:Request,code:str=''):
         if not allowed(request):return RedirectResponse('/staff/sign-in')

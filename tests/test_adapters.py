@@ -17,7 +17,7 @@ class AdapterTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         with tempfile.TemporaryDirectory() as folder:
             adapter=get_adapter('harbor');path=Path(folder)/'shop.sqlite3';adapter.initialize(path)
-            with TestClient(adapter.app(path,'healthy')) as client:
+            with TestClient(adapter.app(path,'healthy'),base_url='https://testserver') as client:
                 self.assertEqual(client.post(adapter.login_api,json=dict(operator='operator',passcode='harbor-demo')).status_code,200)
                 form=client.get(adapter.create)
                 self.assertEqual(form.status_code,200);self.assertIn('item-sheet',form.text);self.assertIn('确认上架',form.text)

@@ -125,7 +125,6 @@ def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_step
                     if phase == 'create' and adapter.is_catalog(page.url):
                         row = adapter.row(page, sku)
                         if row.count() == 1:
-                            text = row.inner_text()
                             if not adapter.row_matches(row, initial):
                                 raise ValueError('Created product values not confirmed')
                             phase = 'confirm'
