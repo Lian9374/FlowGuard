@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题说明
+    url: https://github.com/Lian9374/FlowGuard/blob/main/SECURITY.md
+    about: 涉及凭据或越权的问题请先读安全说明，不要公开真实凭据。

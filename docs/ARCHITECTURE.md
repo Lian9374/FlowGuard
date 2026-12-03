@@ -2,6 +2,10 @@
 
 ## 控制台视觉与交互
 
+前端维护入口已拆分：web/src.jsx仅挂载App和加载CSS；web/src/App.jsx管理页面选择、表单及动作回调；hooks/useTaskFeed.js负责轮询/SSE及清理；api.js封装HTTP；constants.js保存场景和状态名称；utils.js集中处理筛选及显示。components中Sidebar、TaskList、TaskComposer、PlanEditor、TaskStatus、EvidencePanel、ReportPanel、WorkspaceProperties、Primitives各有独立文件。原业务API和三种引擎不随此拆分修改。
+
+style.css已展开格式，根节点集中定义颜色、字号和间距变量，兼容旧line/muted/accent别名；组件继续使用现有连续分栏样式。web/tests使用Node内置测试核对筛选语义、金额边界、报告显示和缺失样式变量；npm run format:check、npm test、npm run build在CI执行。Windows用npm.cmd，本机无额外前端运行时依赖。
+
 控制台参考 [Linear](https://linear.app/) 的紧凑侧栏、深色中性层级、细边框和任务状态表达，保留FlowGuard自己的名称与流程。实现集中在web/src.jsx和web/style.css，不增加第三方UI依赖或远程字体。
 
 侧栏支持全部、进行中、待人工确认、已完成筛选以及任务文本搜索；任务状态使用图形、颜色和文字共同表达。任务已完成为紫色，业务PASS为绿色、FAIL为红色，人工确认/无法确认为黄色，任务状态与业务结论继续独立展示。支持键盘焦点及减少动态效果设置。

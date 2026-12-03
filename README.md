@@ -94,8 +94,16 @@ $env:OPENAI_BASE_URL = 'https://api.openai.com/v1'
 
 ## 测试与实际验证
 
+首次使用可按 [试用清单](docs/TRYOUT.md) 体验，然后通过 [试用反馈表单](https://github.com/Lian9374/FlowGuard/issues/new?template=trial-feedback.yml) 提交问题。当前尚无外部用户反馈记录，欢迎帮助验证首次安装和报告是否易懂。
+
+GitHub Actions会在push、PR和手动触发时运行Windows/Linux Python单测、前端格式/单测/构建，以及无需API密钥的浏览器smoke。smoke保留九条A/B/C结果并检查已知预期，失败时也上传证据（保留7天）。工作流不使用真实模型或生产凭据。
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+npm.cmd --prefix web ci
+npm.cmd --prefix web run format:check
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
 .\.venv\Scripts\python.exe -m flowguard eval --suite dev --cases d01,d07,d08 --executors A B C --provider scripted --stage smoke
 ```
 
@@ -117,4 +125,4 @@ $env:OPENAI_BASE_URL = 'https://api.openai.com/v1'
 python scripts/prepare_public_release.py
 ```
 
-生成artifacts/releases/flowguard-demo-source.zip，使用明确文件白名单，只包含源码、必要配置和公开文档，附SHA-256清单。不包含.env、个人数据库、历史验收、旧冻结、截图/trace或编辑器配置。本地历史说明仍保留，不随发布包分发。压缩包可作为首次公开仓库的源码；此命令不会自动创建或发布远程仓库。
+生成artifacts/releases/flowguard-demo-source.zip，使用明确文件白名单，包含源码、必要配置、CI/Issue模板、公开文档和已检查的演示截图/视频，附SHA-256清单。不包含.env、个人数据库、历史验收、旧冻结、原始trace或编辑器配置。本地历史说明仍保留，不随发布包分发。此命令不会自动创建或发布远程仓库。

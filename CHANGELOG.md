@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- 首次试用清单、匿名跟踪计划、试用与Bug Issue表单、PR检查清单；尚未收集外部反馈。
+- GitHub Actions运行Windows/Linux单元测试、前端格式/测试/构建与九条scripted smoke；保留预期超时并核验无重复创建。
+- 前端拆为App、任务数据hook、API/工具及九个组件；统一样式变量与格式检查。
+- 新增前端工具/样式变量测试，公开源码打包包含新目录及贡献模板。
+
 ## v0.1.0 — 2026-12-03
 
 首个个人Demo公开版本。

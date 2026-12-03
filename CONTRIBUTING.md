@@ -8,10 +8,18 @@
 
 ```powershell
 python -m unittest discover -s tests -v
+npm.cmd --prefix web ci
+npm.cmd --prefix web run format:check
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
 python -m flowguard eval --suite dev --cases d01,d07,d08 --executors A B C --provider scripted --stage smoke
 ```
 
-第二条命令验证正常、提交超时、业务缺陷；执行器出现INCONCLUSIVE也是需要保留的对照结果，不应删除失败记录。CI/离线贡献不需要付费API调用。
+eval命令验证正常、提交超时、业务缺陷；执行器出现INCONCLUSIVE也是需要保留的对照结果，不应删除失败记录。CI/离线贡献不需要付费API调用。Linux/macOS将npm.cmd替换为npm。
+
+前端修改后运行`npm.cmd --prefix web run format`。组件在web/src/components，状态流在App与hooks中；颜色、字号和间距优先使用style.css的根变量。新增文件须被公开打包脚本包含。提交前用format:check检查格式，CI不会自动改文件。
+
+首次用户请按docs/TRYOUT.md提交试用反馈；涉及异常选择Bug表单。维护者收到真实反馈后再关联复现、修复PR与试用者复核，不把自动化验收填成用户反馈。
 
 涉及业务判定或写入恢复时，请覆盖对象不明确、提交结果不确定、重复写入等边界。修改提示或预算后应生成新冻结配置，不覆盖旧评测。PR说明改变的行为、验证方式和限制。
 

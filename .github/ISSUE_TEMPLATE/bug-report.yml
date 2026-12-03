@@ -1,0 +1,35 @@
+name: 可复现的问题
+description: 报告安装、执行或界面异常。
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 版本与环境
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 最小复现步骤
+      description: 写出命令或页面操作，使用自带商城和 scripted 尽量复现。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际结果
+      description: 区分任务状态与业务判定，说明所选场景。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 脱敏报错或截图
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公开信息确认
+      options:
+        - label: 内容不含凭据、数据库或真实业务数据。
+          required: true
