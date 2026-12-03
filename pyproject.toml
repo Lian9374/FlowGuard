@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flowguard"
+version = "0.1.0"
+description = "Repeatable browser business checks for a demonstration shop"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "playwright>=1.48,<2", "langgraph>=1.0,<2", "langgraph-checkpoint-sqlite>=3,<4", "langgraph-checkpoint-postgres>=3,<4", "psycopg[binary]>=3.2,<4"]
+
+[tool.setuptools.packages.find]
+include = ["flowguard*"]
+
+[tool.setuptools.package-data]
+"flowguard.evaluation" = ["*.json"]

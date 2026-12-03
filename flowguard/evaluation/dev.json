@@ -1,0 +1,472 @@
+{
+  "version": "1.0",
+  "suite": "dev",
+  "cases": [
+    {
+      "id": "d01",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 9900,
+          "stock": 10
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 9900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "normal",
+        "faults": {},
+        "expected": "PASS",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d02",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 14900,
+          "stock": 8
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 12900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "normal",
+        "faults": {},
+        "expected": "PASS",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d03",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 2500,
+          "stock": 12
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 2500,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "rename",
+        "faults": {
+          "rename": "提交商品"
+        },
+        "expected": "PASS",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d04",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 19900,
+          "stock": 5
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 17900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "nav-replace",
+        "faults": {
+          "nav_replace": true
+        },
+        "expected": "PASS",
+        "recoverable": true
+      }
+    },
+    {
+      "id": "d05",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 8800,
+          "stock": 20
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 8800,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "overlay",
+        "faults": {
+          "overlay_ms": 1200
+        },
+        "expected": "PASS",
+        "recoverable": true
+      }
+    },
+    {
+      "id": "d06",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 9900,
+          "stock": 10
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 9900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "blocked",
+        "faults": {
+          "overlay_ms": 600000
+        },
+        "expected": "INCONCLUSIVE",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d07",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 14900,
+          "stock": 8
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 12900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "timeout",
+        "faults": {
+          "commit_delay": 7
+        },
+        "expected": "PASS",
+        "recoverable": true
+      }
+    },
+    {
+      "id": "d08",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 2500,
+          "stock": 12
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 2500,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "defect",
+        "faults": {
+          "defect": "available_zero"
+        },
+        "expected": "FAIL",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d09",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 19900,
+          "stock": 5
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 17900,
+          "stock": 0
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "defect",
+        "faults": {
+          "defect": "wrong_price"
+        },
+        "expected": "FAIL",
+        "recoverable": false
+      }
+    },
+    {
+      "id": "d10",
+      "task": {
+        "operation": "create",
+        "initial": {
+          "name": "FlowGuard 测试商品",
+          "price": 8800,
+          "stock": 20
+        },
+        "target": {
+          "name": "FlowGuard 测试商品",
+          "price": 8800,
+          "stock": 3
+        }
+      },
+      "initial_data": [
+        {
+          "sku": "SAMPLE",
+          "name": "示例商品",
+          "price": 1990,
+          "stock": 5
+        },
+        {
+          "sku": "CATALOG",
+          "name": "其他商品",
+          "price": 4900,
+          "stock": 12
+        }
+      ],
+      "assertions": [
+        "HTTP 200 and visible product",
+        "same SKU in DOM and business data",
+        "business price equals target",
+        "business stock equals target",
+        "displayed price equals target",
+        "purchase enabled iff stock positive",
+        "availability agrees with stock"
+      ],
+      "private": {
+        "category": "defect",
+        "faults": {
+          "defect": "disabled_positive"
+        },
+        "expected": "FAIL",
+        "recoverable": false
+      }
+    }
+  ]
+}

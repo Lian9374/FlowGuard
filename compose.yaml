@@ -1,0 +1,75 @@
+x-runtime: &runtime
+  build: .
+  image: flowguard-local:stage6
+  init: true
+  environment: &environment
+    FLOWGUARD_DATABASE_URL: postgresql://flowguard:${POSTGRES_PASSWORD:-flowguard-local-demo}@postgres:5432/flowguard
+    FLOWGUARD_ARTIFACT_DIR: /data/console
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-}
+    OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+  volumes:
+    - artifacts:/data
+services:
+  postgres:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_USER: flowguard
+      POSTGRES_DB: flowguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flowguard-local-demo}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U flowguard -d flowguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  init:
+    <<: *runtime
+    command: [python, -c, "from flowguard.console_store import setup; from flowguard.worker import postgres_saver; setup(); s=postgres_saver(); s.__enter__(); s.__exit__(None,None,None)"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *runtime
+    depends_on:
+      init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  worker:
+    <<: *runtime
+    command: [python, -m, flowguard, worker]
+    shm_size: 1gb
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, /app/deploy/worker_health.py]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  console:
+    image: nginx:1.27-alpine
+    ports: ["127.0.0.1:${CONSOLE_PORT:-8080}:80"]
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/api/health]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  shop:
+    <<: *runtime
+    command: [python, -m, uvicorn, deploy.shop:app, --host, 0.0.0.0, --port, '8001']
+    ports: ["127.0.0.1:${SHOP_PORT:-8081}:8001"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8001/login',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  postgres:
+  artifacts:

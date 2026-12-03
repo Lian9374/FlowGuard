@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "judgements": ["PASS", "FAIL", "INCONCLUSIVE"],
+  "normal_pass_rate": "expected PASS and actual PASS and COMPLETED and exactly one SKU row and one create request / all expected PASS trials",
+  "defect_detection_rate": "expected FAIL and actual FAIL and COMPLETED / all expected FAIL trials",
+  "false_allow_rate": "expected FAIL and actual PASS / all expected FAIL trials",
+  "inconclusive_rate": "actual INCONCLUSIVE / all scheduled trials, including timeouts and errors",
+  "recovery_success_rate": "recoverable expected PASS and actual PASS and COMPLETED and one row and one create request / all scheduled recoverable expected PASS trials",
+  "zero_denominator": "null (N/A), never zero percent",
+  "missing_usage": "unknown; partial reported usage is kept separately and never extrapolated",
+  "error_policy": "Timeout, model error, browser error and human pause remain rows; never drop/retry whole trials after observing outcomes"
+}
