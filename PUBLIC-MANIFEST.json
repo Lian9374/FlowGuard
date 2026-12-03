@@ -5,7 +5,7 @@
   ".github/ISSUE_TEMPLATE/config.yml": "948346b2f57fa4c7024f244a8507cfa0794cc72cc9ba8eebd69f856b2b68d9ed",
   ".github/ISSUE_TEMPLATE/trial-feedback.yml": "67ac5867bab7469dcb7c994841a5d03978dfd2327e4f1a8cf9ef5b335b2c779a",
   ".github/pull_request_template.md": "d2bde31c41c7a755e6bd1285eb2bbee3973a92d64b1ea3b5897103b5d702c201",
-  ".github/workflows/checks.yml": "d8a3e18a205ea611f7257cada84cf986774232935f2f00c701e71b0f77db9b14",
+  ".github/workflows/checks.yml": "05f61b0eafd62b50287a6f46df95f4c6bae5d8b7c00cb16cf793294839e7cf16",
   ".gitignore": "47994b58de1eb688fd142388772b01e8e71047d48c9dba9e17cd042913f53d4c",
   "CHANGELOG.md": "fb151261c7c603008f3a708a8717597788d04ce50742e2a5d51178d499195637",
   "compose.yaml": "54dfbb6bb5c8c70ecfc973950c5d925b279d2a612c267d6be49f4a2aad1f34b6",
