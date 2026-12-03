@@ -1,6 +1,8 @@
 import React from "react";
-import { scenarios } from "../constants.js";
+import { scenarios, shops } from "../constants.js";
 export function TaskComposer({
+  shop,
+  setShop,
   prompt,
   setPrompt,
   provider,
@@ -25,6 +27,20 @@ export function TaskComposer({
         onChange={(e) => setPrompt(e.target.value)}
         rows={3}
       />
+      <label>
+        测试商城
+        <select
+          aria-label="测试商城"
+          value={shop}
+          onChange={(e) => setShop(e.target.value)}
+        >
+          {Object.entries(shops).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="two">
         <label>
           执行 Provider

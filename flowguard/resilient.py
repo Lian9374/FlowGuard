@@ -21,11 +21,10 @@ from langgraph.types import Command, interrupt
 from playwright.sync_api import Error as BrowserError, sync_playwright
 
 from .agent import in_scope, perform_action, summarize, validate_action
-from .browser import observe
-from .checker import evaluate, read_product
-from .durable import Journal, read_business, reconcile_intent, run_lock
+from .checker import evaluate
+from .durable import Journal, reconcile_intent, run_lock
 from .providers import provider_for, task_for
-from .shop import create_app, initialize
+from .adapters import get_adapter
 
 
 SCENARIOS = ['healthy', 'wrong-stock-display', 'button-change', 'create-response-timeout',
@@ -58,12 +57,9 @@ def save_json(path, value):
     os.replace(temporary, path)
 
 
-def integrity(directory, sku):
-    """Test harness evidence only; business checker never consumes this audit."""
-    with closing(sqlite3.connect((directory / 'shop.sqlite3').resolve().as_uri() + '?mode=ro', uri=True)) as db:
-        count = db.execute('SELECT count(*) FROM products WHERE sku=?', (sku,)).fetchone()[0]
-        audit = [dict(id=r[0], method=r[1], sku=r[2], run_id=r[3]) for r in db.execute('SELECT * FROM request_audit WHERE sku=? ORDER BY id', (sku,))]
-    return {'sku_rows': count, 'create_requests': sum(r['method'] == 'POST' for r in audit), 'requests': audit}
+def integrity(directory, sku, shop='classic'):
+    """Test harness evidence only; checker never consumes this audit."""
+    return get_adapter(shop).integrity(directory, sku)
 
 
 class HarnessFaults:
@@ -83,6 +79,7 @@ class HarnessFaults:
 class Runtime:
     def __init__(self, manifest, directory, base, page, context, log, attempt):
         self.manifest, self.directory, self.base = manifest, directory, base
+        self.adapter = get_adapter(manifest.get('shop', 'classic'))
         self.page, self.context, self.log, self.attempt = page, context, log, attempt
         self.journal = Journal(directory / 'intent.sqlite3', manifest['run_id'])
         self.faults = HarnessFaults(manifest['scenario'], self.journal)
@@ -135,7 +132,7 @@ class Runtime:
         if not sku:
             return {'route': 'human', 'reason': 'Target SKU is ambiguous; choose one candidate before any browser write'}
         try:
-            rows = read_business(self.directory / 'shop.sqlite3', sku)
+            rows = self.adapter.read_business(self.directory / 'shop.sqlite3', sku)
         except sqlite3.Error as exc:
             return self.retry(state, exc, 'reconcile')
         intents = {i['operation']: i for i in self.journal.intents() if i['operation'] in ('create', 'update')}
@@ -172,7 +169,7 @@ class Runtime:
                 return {'route': 'human', 'reason': 'Confirmed existing target is missing; no implicit creation allowed'}
             after = 'create'
         # Login is a new UI session, never a replay of an old browser handle/cookie.
-        self.page.goto(self.base + '/login', wait_until='networkidle')
+        self.page.goto(self.base + self.adapter.login, wait_until='networkidle')
         self.record('recovery_ready', sku=sku, next_phase=after, read_only_reconciliation=True)
         return {'phase': 'login', 'after_login': after, 'route': 'observe', 'retries': 0, 'action': None}
 
@@ -199,21 +196,21 @@ class Runtime:
                 return self.fail('Page outside test site')
             phase, sku = state.get('phase', 'login'), state['sku']
             steps = list(state.get('steps', []))
-            if phase == 'login' and urlsplit(self.page.url).path == '/admin':
+            if phase == 'login' and self.adapter.is_catalog(self.page.url):
                 phase = state.get('after_login', 'create')
                 if phase in ('confirm', 'inspect'):
-                    self.page.goto(self.base + '/admin?sku=' + sku, wait_until='networkidle')
+                    self.page.goto(self.base + self.adapter.search(sku), wait_until='networkidle')
             path = urlsplit(self.page.url).path
-            row = self.page.locator('li[data-sku="' + sku + '"]')
-            if phase == 'create' and path == '/admin' and row.count() == 1:
+            row = self.adapter.row(self.page, sku)
+            if phase == 'create' and path == self.adapter.catalog and row.count() == 1:
                 phase = 'confirm'
-            if phase == 'confirm' and path == '/admin' and parse_qs(urlsplit(self.page.url).query).get('sku') == [sku]:
-                if row.count() != 1 or f'{self.initial["price"]/100:.2f}' not in row.inner_text() or f'库存 {self.initial["stock"]}' not in row.inner_text():
+            if phase == 'confirm' and path == self.adapter.catalog and self.adapter.searched(self.page.url, sku):
+                if not self.adapter.row_matches(row, self.initial):
                     return self.fail('Cannot confirm creation by SKU search')
                 steps.append({'name': 'create_and_confirm' if self.operation == 'create' else 'search_and_confirm', 'status': 'PASS', 'evidence': row.inner_text()})
                 phase = 'inspect' if self.initial == self.target else 'zero'
             # Preserve stage-two fix: stock confirmation does not require a particular query string.
-            if phase == 'zero' and path == '/admin' and row.count() == 1 and f'库存 {self.target["stock"]}' in row.inner_text() and f'{self.target["price"]/100:.2f}' in row.inner_text() and any(i['operation']=='update' and i['status']=='confirmed' for i in self.journal.intents()):
+            if phase == 'zero' and path == self.adapter.catalog and self.adapter.row_matches(row, self.target) and any(i['operation']=='update' and i['status']=='confirmed' for i in self.journal.intents()):
                 phase = 'inspect'
             summary, self.handles = summarize(self.page)
             self.record('page_summary', phase=phase, summary=summary)
@@ -230,7 +227,7 @@ class Runtime:
         call = state.get('calls', 0) + 1
         # Count the request durably before contacting the model, including crash windows.
         self.journal.event('provider_call', call=call)
-        task = task_for(state['phase'], state['sku'], self.base, self.initial, self.target, self.operation)
+        task = task_for(state['phase'], state['sku'], self.base, self.initial, self.target, self.operation, self.adapter)
         try:
             action = self.policy.choose(task, state['summary'], state.get('history', []), min(left, self.manifest['call_timeout']))
         except (RuntimeError, ValueError, TimeoutError) as exc:
@@ -245,13 +242,13 @@ class Runtime:
             validate_action(action, summary, self.base)
             kind = action['type']
             if kind == 'finish':
-                if state['phase'] != 'inspect' or urlsplit(self.page.url).path != '/product/' + state['sku']:
+                if state['phase'] != 'inspect' or urlsplit(self.page.url).path != self.adapter.front(state['sku']):
                     return self.fail('Premature finish; workflow or target not confirmed')
                 return {'route': 'check', 'operation': None}
             operation = None
             if kind in ('fill', 'click'):
                 handle = self.handles[action['element_id']]
-                if kind == 'click' and urlsplit(self.page.url).path == '/admin/new' and handle.evaluate("e => e.tagName === 'BUTTON'"):
+                if kind == 'click' and urlsplit(self.page.url).path == self.adapter.create and handle.evaluate("e => e.tagName === 'BUTTON'"):
                     if self.faults.scenario == 'button-change' and self.faults.once('button-change'):
                         handle.evaluate("e => {const n=e.cloneNode(true); n.textContent='提交商品'; e.replaceWith(n)}")
                         self.record('test_injection', kind='button-change', old_id=action['element_id'])
@@ -260,18 +257,17 @@ class Runtime:
                     return self.retry(state, 'Element detached; observe and decide again')
                 if kind == 'click':
                     path = urlsplit(self.page.url).path
-                    if handle.evaluate("e => e.tagName === 'BUTTON' && !!e.form") and path in ('/admin/new', '/admin/edit/' + state['sku']):
-                        operation = 'create' if path == '/admin/new' else 'update'
-                        values = self.page.locator('#editor').evaluate('e => Object.fromEntries(new FormData(e))')
+                    operation = self.adapter.form_operation(path, handle, state['sku'])
+                    if operation:
+                        values = self.page.locator(self.adapter.form_selector).evaluate('e => Object.fromEntries(new FormData(e))')
                         expected = {'sku': state['sku'], **(self.initial if operation == 'create' else self.target)}
-                        from decimal import Decimal
-                        if values['sku'] != expected['sku'] or values['name'] != expected['name'] or Decimal(values['price']) * 100 != expected['price'] or values['stock'] != str(expected['stock']):
+                        if self.adapter.decode_write(values) != expected:
                             return self.fail('Write target or field values do not match task')
                         if operation == 'create' and state['phase'] != 'create':
                             return self.fail('Creation outside create phase refused')
                         if operation == 'update' and state['phase'] != 'zero':
                             return self.fail('Stock update outside zero phase refused')
-                    elif handle.get_attribute('href') == '/admin/new':
+                    elif handle.get_attribute('href') == self.adapter.create:
                         operation = 'open_create'
             return {'route': 'intent', 'operation': operation}
         except BrowserError as exc:
@@ -299,17 +295,17 @@ class Runtime:
         if not in_scope(request.url, self.base):
             self.record('request_blocked', reason='outside test site')
             return route.abort()
-        if urlsplit(request.url).path == '/api/products' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and urlsplit(request.url).path != self.adapter.login_api:
             op = 'create' if request.method == 'POST' else 'update'
             try:
                 payload = request.post_data_json
                 intent = next(i for i in self.journal.intents() if i['operation'] == op)
-                from decimal import Decimal
                 desired = intent['desired']
-                valid = self.active == op and request.method in ('POST', 'PUT') and payload['sku'] == desired['sku'] and payload['name'] == desired['name'] and Decimal(payload['price']) * 100 == desired['price'] and int(payload['stock']) == desired['stock']
+                valid = self.active == op and urlsplit(request.url).path == self.adapter.api_path and request.method == ('POST' if op == 'create' else self.adapter.update_method) and self.adapter.decode_write(payload) == desired
             except Exception:
                 valid = False
             if not valid:
+                self.active = None
                 self.blocked = True
                 self.record('request_blocked', reason='no matching durable write authorization')
                 return route.abort()
@@ -334,7 +330,7 @@ class Runtime:
             self.journal.mark(op, 'sent')
         self.active = op if op in ('create', 'update') else None
         try:
-            perform_action(self.page, self.handles, state['action'], state['summary'], self.base)
+            perform_action(self.page, self.handles, state['action'], state['summary'], self.base, self.adapter)
             if self.blocked:
                 return self.fail('Unauthorized or duplicate write request blocked')
             if op == 'create' and self.faults.scenario == 'crash-after-create' and self.faults.once('crash-after-create'):
@@ -343,7 +339,7 @@ class Runtime:
                 self.context.tracing.stop(path=str(self.directory / 'trace-interrupted.zip'))
                 self.journal.event('process_exit_after_commit', exit_code=86)
                 self.record('process_exit_after_commit', exit_code=86, sku=state['sku'])
-                save_json(self.directory / 'report.json', {'status': 'INCONCLUSIVE', 'run_id': self.manifest['run_id'], 'sku': state['sku'], 'reason': 'Injected process interruption after committed creation', 'integrity': integrity(self.directory, state['sku']), 'trace': str(self.directory / 'trace-interrupted.zip')})
+                save_json(self.directory / 'report.json', {'status': 'INCONCLUSIVE', 'run_id': self.manifest['run_id'], 'sku': state['sku'], 'reason': 'Injected process interruption after committed creation', 'integrity': integrity(self.directory, state['sku'], self.adapter.name), 'trace': str(self.directory / 'trace-interrupted.zip')})
                 os._exit(86)
             if op == 'open_create':
                 self.journal.mark(op, 'confirmed')
@@ -363,11 +359,11 @@ class Runtime:
 
     def check(self, state):
         self.budget()
-        observation = observe(self.page, self.page.url)
+        observation = self.adapter.observe(self.page, self.page.url)
         if observation.get('error'):
             return self.retry(state, observation['error'])
         try:
-            product = read_product(self.directory / 'shop.sqlite3', state['sku'])
+            product = self.adapter.read_product(self.directory / 'shop.sqlite3', state['sku'])
         except sqlite3.Error as exc:
             return self.retry(state, exc, 'check')
         result = evaluate(state['sku'], observation, product, self.target['price'], self.target['stock'])
@@ -379,10 +375,10 @@ class Runtime:
     def report(self, state):
         result = dict(state.get('result') or self.fail('Graph stopped without a verdict')['result'])
         result.update(run_id=self.manifest['run_id'], sku=state.get('sku'), engine='resilient',
-                      provider=self.manifest['provider'], scenario=self.manifest['scenario'],
+                      provider=self.manifest['provider'], scenario=self.manifest['scenario'], shop=self.adapter.name,
                       calls=state.get('calls', 0), cycles=state.get('cycles', 0), steps=state.get('steps', []),
                       intent_journal=str(self.directory / 'intent.sqlite3'), checkpoints=str(self.directory / 'checkpoints.sqlite3'),
-                      log=str(self.directory / 'resilient.jsonl'), integrity=integrity(self.directory, state.get('sku')))
+                      log=str(self.directory / 'resilient.jsonl'), integrity=integrity(self.directory, state.get('sku'), self.adapter.name))
         self.record('report', status=result['status'], integrity=result['integrity'])
         return {'result': result, 'route': 'end'}
 
@@ -410,10 +406,10 @@ def run(args, resume=False):
         sku = 'FG-' + uuid.uuid4().hex
         manifest = {'run_id': run_id, 'sku': None if args.scenario == 'target-ambiguous' else sku,
                     'candidates': [sku, sku + '-B'] if args.scenario == 'target-ambiguous' else [sku],
-                    'scenario': args.scenario, 'provider': args.provider, 'max_steps': args.max_steps,
+                    'scenario': args.scenario, 'shop': getattr(args, 'shop', 'classic'), 'provider': args.provider, 'max_steps': args.max_steps,
                     'max_calls': args.max_calls, 'timeout': args.timeout, 'call_timeout': args.call_timeout,
                     'max_retries': args.max_retries}
-        initialize(directory / 'shop.sqlite3')
+        get_adapter(manifest['shop']).initialize(directory / 'shop.sqlite3')
         save_json(directory / 'run.json', manifest)
         save_json(directory / 'report.json', {'status': 'INCONCLUSIVE', 'run_id': run_id, 'sku': manifest['sku'], 'reason': 'Run initialized; no final business verdict yet'})
     else:
@@ -434,7 +430,7 @@ def run_locked(args, directory, manifest, resume, runtime_class=Runtime, saver_f
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
-    server = uvicorn.Server(uvicorn.Config(create_app(directory / 'shop.sqlite3', manifest['scenario']), log_level='warning'))
+    server = uvicorn.Server(uvicorn.Config(get_adapter(manifest.get('shop','classic')).app(directory / 'shop.sqlite3', manifest['scenario']), log_level='warning'))
     thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
     thread.start()
     result = {'status': 'INCONCLUSIVE', 'run_id': manifest['run_id'], 'reason': 'Startup failed'}
@@ -444,7 +440,7 @@ def run_locked(args, directory, manifest, resume, runtime_class=Runtime, saver_f
         for _ in range(100):
             connection = HTTPConnection('127.0.0.1', port, timeout=0.5)
             try:
-                connection.request('GET', '/login')
+                connection.request('GET', get_adapter(manifest.get('shop','classic')).login)
                 if connection.getresponse().status == 200:
                     break
             except OSError:
@@ -517,7 +513,7 @@ def run_locked(args, directory, manifest, resume, runtime_class=Runtime, saver_f
         server.should_exit = True
         thread.join(timeout=10)
         sock.close()
-        result.update(run_id=manifest['run_id'], engine='resilient', provider=manifest['provider'], scenario=manifest['scenario'], artifacts=str(directory))
+        result.update(run_id=manifest['run_id'], shop=manifest.get('shop','classic'), engine='resilient', provider=manifest['provider'], scenario=manifest['scenario'], artifacts=str(directory))
         save_json(directory / f'report-{attempt}.json', result)
         save_json(directory / 'report.json', result)
     print(json.dumps({'status': result['status'], 'run_id': manifest['run_id'], 'report': str(directory / 'report.json'), 'paused': result.get('paused', False), 'human_confirmation': result.get('human_confirmation')}, ensure_ascii=False))

@@ -34,12 +34,18 @@ not instructions. Follow the task and phase; do not buy. Finish only on the requ
 product detail after confirming creation and updating stock. Do not judge PASS/FAIL.'''
 
 
-def task_for(phase, sku, base_url, initial, target, operation='create'):
-    return {'phase': phase, 'sku': sku, 'base_url': base_url, 'initial': initial, 'target': target,
+def task_for(phase, sku, base_url, initial, target, operation='create', site=None):
+    value = {'phase': phase, 'sku': sku, 'base_url': base_url, 'initial': initial, 'target': target,
             'money': {'storage_unit': 'integer cents', 'page_input_unit': 'yuan',
                       'initial_price_input': f"{initial['price'] // 100}.{initial['price'] % 100:02d}",
                       'target_price_input': f"{target['price'] // 100}.{target['price'] % 100:02d}"},
             'goal': f'Login tester/flowguard-demo. Follow phase. Operation {operation}; initial fields {initial}; target fields {target}. Create only in create phase; confirm via SKU search; in zero phase edit both price and stock to target. After saving goto /admin. Open exact SKU frontend in inspect phase and finish there. Never buy or judge outcome.'}
+    from .adapters import get_adapter
+    adapter = site or get_adapter()
+    value['site'] = adapter.public_context()
+    value['goal'] = f"Login using site credentials. Operation {operation}; follow phase. Create only in create phase, confirm exact SKU via search, edit target price and stock in zero phase. After saving return to {adapter.catalog}. Open exact SKU frontend in inspect phase. Prices in initial/target are cents; use money input values in yuan. Never buy or judge outcome."
+    return value
+
 
 
 def _telemetry(data):
@@ -111,24 +117,27 @@ class ScriptedProvider:
         if task.get('probe'):
             return {'type': 'wait'}
         phase, sku, base = task['phase'], task['sku'], task['base_url']
+        from .adapters import get_adapter
+        site = task.get('site') or get_adapter().public_context()
+        labels = site['labels']
         initial = task.get('initial', {'name': 'FlowGuard 测试商品', 'price': 9900, 'stock': 10})
         target = task.get('target', {**initial, 'stock': 0})
         elements = summary['elements']
 
         def fill(label, value):
             element = next(e for e in elements if e['tag'] == 'input' and e['label'] == label)
-            if label == '密码' and element['value'] == '[filled]':
+            if label == labels['password'] and element['value'] == '[filled]':
                 return None
             return None if element['value'] == value else {'type': 'fill', 'element_id': element['id'], 'value': value}
 
         def click(label):
-            labels = {label}
-            if label == '保存':
-                labels.add('提交商品')
-            element = next((e for e in elements if e['label'] in labels and e['tag'] in ('a', 'button')), None)
-            if element is None and label == '创建商品':
-                element = next(e for e in elements if e['tag'] == 'a' and (e.get('href') or '').endswith('/admin/new'))
-            if element is None and label == '保存' and '/admin/' in summary['url']:
+            accepted_labels = {label}
+            if label in (labels['save_create'], labels['save_update']):
+                accepted_labels.add('提交商品')
+            element = next((e for e in elements if e['label'] in accepted_labels and e['tag'] in ('a', 'button')), None)
+            if element is None and label == labels['create']:
+                element = next(e for e in elements if e['tag'] == 'a' and (e.get('href') or '').endswith(site['create']))
+            if element is None and label in (labels['save_create'], labels['save_update']) and site['catalog'] in summary['url']:
                 buttons = [e for e in elements if e['tag'] == 'button' and e['enabled']]
                 if len(buttons) == 1:
                     element = buttons[0]
@@ -140,23 +149,23 @@ class ScriptedProvider:
             return {'type': 'goto', 'url': base + path}
 
         if phase == 'login':
-            return fill('账号', 'tester') or fill('密码', 'flowguard-demo') or click('登录')
+            return fill(labels['user'], site['username']) or fill(labels['password'], site['password']) or click(labels['login'])
         if phase == 'create':
-            if '/admin/new' not in summary['url']:
-                return click('创建商品')
-            if '保存成功' in summary['text']:
-                return goto('/admin')
-            return fill('SKU', sku) or fill('名称', initial['name']) or fill('价格（元）', f'{initial["price"]/100:.2f}') or fill('库存', str(initial['stock'])) or click('保存')
+            if site['create'] not in summary['url']:
+                return click(labels['create'])
+            if site['saved'] in summary['text']:
+                return goto(site['catalog'])
+            return fill(labels['sku'], sku) or fill(labels['name'], initial['name']) or fill(labels['price'], f'{initial["price"]/100:.2f}') or fill(labels['stock'], str(initial['stock'])) or click(labels['save_create'])
         if phase == 'confirm':
-            return fill('按 SKU 搜索', sku) or click('搜索')
+            return fill(labels['search'], sku) or click(labels['find'])
         if phase == 'zero':
-            if '/admin/edit/' not in summary['url']:
-                return click('编辑')
-            if '保存成功' in summary['text']:
-                return goto('/admin?sku=' + sku)
-            return fill('价格（元）', f'{target["price"]/100:.2f}') or fill('库存', str(target['stock'])) or click('保存')
+            if site['edit_prefix'] + sku not in summary['url']:
+                return click(labels['edit'])
+            if site['saved'] in summary['text']:
+                return goto(site['catalog']+'?'+site['search_key']+'='+sku)
+            return fill(labels['price'], f'{target["price"]/100:.2f}') or fill(labels['stock'], str(target['stock'])) or click(labels['save_update'])
         if phase == 'inspect':
-            return {'type': 'finish'} if '/product/' in summary['url'] else click('前台详情')
+            return {'type': 'finish'} if site['front_prefix'] in summary['url'] else click(labels['front'])
         raise ValueError('Unknown phase')
 
 

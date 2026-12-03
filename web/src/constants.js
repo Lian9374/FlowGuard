@@ -43,3 +43,5 @@ export const statusLabels = {
   CANCEL_REQUESTED: "取消中",
   CANCELLED: "已取消",
 };
+
+export const shops = { classic: "FlowGuard 商城", harbor: "Harbor 商品台账" };

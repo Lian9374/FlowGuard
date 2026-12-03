@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 新增Harbor独立演示商城和classic/harbor站点适配器，复用三引擎、写入围栏、检查点恢复与业务检查器。
+- CLI新增--shop，网页站点绑定计划版本；Compose新增Harbor服务和HARBOR_PORT。
+- 新增37项总单测及12条双站点/中断恢复验收，CI自动保留迁移证据；历史评测不改写。
+
 - 首次试用清单、匿名跟踪计划、试用与Bug Issue表单、PR检查清单；尚未收集外部反馈。
 - GitHub Actions运行Windows/Linux单元测试、前端格式/测试/构建与九条scripted smoke；保留预期超时并核验无重复创建。
 - 前端拆为App、任务数据hook、API/工具及九个组件；统一样式变量与格式检查。

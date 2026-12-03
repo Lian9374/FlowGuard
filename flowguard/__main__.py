@@ -13,6 +13,7 @@ import uvicorn
 from .browser import execute
 from .checker import evaluate, read_product
 from .shop import create_app, initialize
+from .adapters import get_adapter
 from .agent import execute_agent
 from .providers import provider_for, parse_action
 
@@ -29,6 +30,7 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     demo = commands.add_parser('demo')
     demo.add_argument('--engine', choices=['script', 'agent', 'resilient'], required=True)
+    demo.add_argument('--shop', choices=['classic','harbor'], default='classic')
     demo.add_argument('--provider', choices=['scripted', 'openai'], default='scripted')
     demo.add_argument('--max-steps', type=positive, default=50)
     demo.add_argument('--max-calls', type=positive, default=50)
@@ -91,12 +93,13 @@ def main():
         print(json.dumps({**result, 'report': str(path)}, ensure_ascii=False))
         return 0 if result['status'] == 'PASS' else 2
     database = directory / 'shop.sqlite3'
-    initialize(database)
+    adapter = get_adapter(args.shop)
+    adapter.initialize(database)
     sku = 'FG-' + uuid.uuid4().hex
     sock = socket.socket()
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(database, args.scenario), log_level='warning'))
+    server = uvicorn.Server(uvicorn.Config(adapter.app(database, args.scenario), log_level='warning'))
     thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
     result = {'status': 'INCONCLUSIVE', 'checks': []}
     try:
@@ -106,7 +109,7 @@ def main():
             try:
                 connection = HTTPConnection('127.0.0.1', port, timeout=0.5)
                 try:
-                    connection.request('GET', '/login')
+                    connection.request('GET', adapter.login)
                     if connection.getresponse().status == 200:
                         break
                 finally:
@@ -115,11 +118,11 @@ def main():
                 time.sleep(0.1)
         else:
             raise RuntimeError('Demo server did not start')
-        judge = lambda observation: evaluate(sku, observation, read_product(database, sku))
+        judge = lambda observation: evaluate(sku, observation, adapter.read_product(database, sku))
         if args.engine == 'script':
-            result = execute(base, sku, directory, judge)
+            result = execute(base, sku, directory, judge, shop=args.shop)
         else:
-            result = execute_agent(base, sku, directory, judge, args.provider, args.max_steps, args.max_calls, args.timeout, args.call_timeout)
+            result = execute_agent(base, sku, directory, judge, args.provider, args.max_steps, args.max_calls, args.timeout, args.call_timeout, shop=args.shop)
     except Exception as exc:
         result['error'] = str(exc)
         result['checks'].append({'name': 'execution_ready', 'expected': 'local server and browser available', 'actual': str(exc), 'status': 'INCONCLUSIVE', 'evidence': str(directory)})
@@ -127,7 +130,7 @@ def main():
         server.should_exit = True
         thread.join(timeout=10)
         sock.close()
-        result.update(run_id=run_id, sku=sku, scenario=args.scenario, engine=args.engine, artifacts=str(directory), trace=str(directory / 'trace.zip') if (directory / 'trace.zip').exists() else None)
+        result.update(run_id=run_id, sku=sku, shop=args.shop, integrity=adapter.integrity(directory, sku), scenario=args.scenario, engine=args.engine, artifacts=str(directory), trace=str(directory / 'trace.zip') if (directory / 'trace.zip').exists() else None)
         (directory / 'report.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({'status': result['status'], 'report': str(directory / 'report.json')}, ensure_ascii=False))
     return {'PASS': 0, 'FAIL': 1, 'INCONCLUSIVE': 2}[result['status']]

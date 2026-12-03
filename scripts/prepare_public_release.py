@@ -10,9 +10,9 @@ files = [ROOT / name for name in [
     'README.md', 'DEMO.md', 'LICENSE', 'CONTRIBUTING.md', 'SECURITY.md',
     'pyproject.toml', 'requirements.lock.txt', 'Dockerfile', 'compose.yaml',
     '.gitignore', '.dockerignore', '.env.example', 'docs/ARCHITECTURE.md',
-    'docs/EVALUATION.md', 'docs/RELEASE_CHECK.md', 'docs/TRYOUT.md', 'web/package.json', 'web/package-lock.json',
+    'docs/EVALUATION.md', 'docs/RELEASE_CHECK.md', 'docs/TRYOUT.md', 'docs/SECOND_SHOP.md', 'web/package.json', 'web/package-lock.json',
     'web/index.html', 'web/src.jsx', 'web/style.css',
-    'scripts/prepare_public_release.py', 'scripts/record_public_demo.py', 'scripts/check_smoke.py', 'CHANGELOG.md']]
+    'scripts/prepare_public_release.py', 'scripts/record_public_demo.py', 'scripts/check_smoke.py', 'scripts/validate_adapters.py', 'scripts/validate_shop_console.py', 'CHANGELOG.md']]
 for directory in ['web/src', 'web/tests', '.github']:
     files += [p for p in (ROOT / directory).rglob('*') if p.is_file()
               and p.suffix in {'.js', '.jsx', '.md', '.yml', '.yaml'}]

@@ -70,6 +70,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  harbor:
+    <<: *runtime
+    command: [python, -m, uvicorn, deploy.harbor:app, --host, 0.0.0.0, --port, '8002']
+    ports: ["127.0.0.1:${HARBOR_PORT:-8082}:8002"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8002/staff/sign-in',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 volumes:
   postgres:
   artifacts:

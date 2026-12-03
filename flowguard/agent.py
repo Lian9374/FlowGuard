@@ -55,8 +55,10 @@ def validate_action(action, summary, base):
     return action
 
 
-def perform_action(page, handles, action, summary, base_url):
+def perform_action(page, handles, action, summary, base_url, site=None):
     """Shared browser executor. Callers must validate and persist write intent first."""
+    from .adapters import get_adapter
+    adapter = site or get_adapter()
     kind = action['type']
     if kind in ('fill', 'click'):
         handle = handles[action['element_id']]
@@ -67,8 +69,8 @@ def perform_action(page, handles, action, summary, base_url):
         elif handle.evaluate("e => e.tagName === 'BUTTON' && !!e.form"):
             with page.expect_response(lambda r: r.request.resource_type in ('fetch', 'xhr', 'document')):
                 handle.click()
-            if urlsplit(summary['url']).path == '/login':
-                page.wait_for_url(base_url + '/admin')
+            if urlsplit(summary['url']).path == adapter.login:
+                page.wait_for_url(base_url + adapter.catalog)
             else:
                 page.wait_for_timeout(50)
         else:
@@ -81,7 +83,9 @@ def perform_action(page, handles, action, summary, base_url):
         raise ValueError('Only browser actions may be executed here')
 
 
-def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_steps=50, max_calls=50, timeout=120, call_timeout=30, plan=None, action_timeout=5000):
+def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_steps=50, max_calls=50, timeout=120, call_timeout=30, plan=None, action_timeout=5000, shop='classic'):
+    from .adapters import get_adapter
+    adapter = get_adapter(shop)
     initial = (plan or {}).get('initial', {'name': 'FlowGuard 测试商品', 'price': 9900, 'stock': 10})
     target = (plan or {}).get('target', {**initial, 'stock': 0})
     result = {'status': 'INCONCLUSIVE', 'checks': [], 'steps': [], 'provider': provider}
@@ -106,7 +110,7 @@ def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_step
             page.set_default_timeout(action_timeout)
             try:
                 policy = provider_for(provider)
-                page.goto(base_url + '/login', wait_until='networkidle', timeout=min(action_timeout, timeout * 1000))
+                page.goto(base_url + adapter.login, wait_until='networkidle', timeout=min(action_timeout, timeout * 1000))
                 for step in range(max_steps):
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -115,25 +119,25 @@ def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_step
                     if not in_scope(page.url, base_url):
                         raise ValueError('Page outside test site')
                     # Milestones are verified from UI, never from provider claims.
-                    if phase == 'login' and urlsplit(page.url).path == '/admin':
+                    if phase == 'login' and adapter.is_catalog(page.url):
                         result['steps'].append({'name': 'login', 'status': 'PASS'})
                         phase = 'create'
-                    if phase == 'create' and urlsplit(page.url).path == '/admin':
-                        row = page.locator('li[data-sku="' + sku + '"]')
+                    if phase == 'create' and adapter.is_catalog(page.url):
+                        row = adapter.row(page, sku)
                         if row.count() == 1:
                             text = row.inner_text()
-                            if f'{initial["price"]/100:.2f}' not in text or f'库存 {initial["stock"]}' not in text:
+                            if not adapter.row_matches(row, initial):
                                 raise ValueError('Created product values not confirmed')
                             phase = 'confirm'
-                    if phase == 'confirm' and parse_qs(urlsplit(page.url).query).get('sku') == [sku]:
-                        row = page.locator('li[data-sku="' + sku + '"]')
-                        if row.count() != 1 or f'{initial["price"]/100:.2f}' not in row.inner_text() or f'库存 {initial["stock"]}' not in row.inner_text():
+                    if phase == 'confirm' and adapter.searched(page.url, sku):
+                        row = adapter.row(page, sku)
+                        if not adapter.row_matches(row, initial):
                             raise ValueError('Search did not confirm created product')
                         result['steps'].append({'name': 'create_and_confirm', 'status': 'PASS', 'evidence': row.inner_text()})
                         phase = 'inspect' if initial == target else 'zero'
-                    if phase == 'zero' and urlsplit(page.url).path == '/admin':
-                        row = page.locator('li[data-sku="' + sku + '"]')
-                        if row.count() == 1 and f'库存 {target["stock"]}' in row.inner_text() and f'{target["price"]/100:.2f}' in row.inner_text():
+                    if phase == 'zero' and adapter.is_catalog(page.url):
+                        row = adapter.row(page, sku)
+                        if adapter.row_matches(row, target):
                             result['steps'].append({'name': 'update_stock', 'status': 'PASS', 'evidence': row.inner_text()})
                             phase = 'inspect'
                     summary, handles = summarize(page)
@@ -142,7 +146,7 @@ def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_step
                         if calls >= max_calls:
                             raise RuntimeError('Model call limit reached')
                         calls += 1
-                        task = task_for(phase, sku, base_url, initial, target)
+                        task = task_for(phase, sku, base_url, initial, target, site=adapter)
                         action = policy.choose(task, summary, history, min(call_timeout, max(0.001, deadline - time.monotonic())))
                         record('model_action', step=step, call=calls, action=action)
                         action = validate_action(action, summary, base_url)
@@ -151,11 +155,11 @@ def execute_agent(base_url, sku, artifacts, judge, provider='scripted', max_step
                         page.set_default_timeout(max(1, min(action_timeout, (deadline - time.monotonic()) * 1000)))
                         kind = action['type']
                         if kind != 'finish':
-                            perform_action(page, handles, action, summary, base_url)
+                            perform_action(page, handles, action, summary, base_url, adapter)
                         else:
-                            if phase != 'inspect' or urlsplit(page.url).path != '/product/' + sku:
+                            if phase != 'inspect' or urlsplit(page.url).path != adapter.front(sku):
                                 raise ValueError('Premature finish: workflow or product not confirmed')
-                            observation = observe(page, page.url)
+                            observation = adapter.observe(page, page.url)
                             if time.monotonic() >= deadline:
                                 raise TimeoutError('Agent total time limit reached')
                             result.update(judge(observation))

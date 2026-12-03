@@ -1,7 +1,7 @@
 import React from "react";
-import { scenarios } from "../constants.js";
+import { scenarios, shops } from "../constants.js";
 import { Icon, StatusDot } from "./Primitives.jsx";
-export function WorkspaceProperties({ provider, scenario }) {
+export function WorkspaceProperties({ provider, scenario, shop }) {
   return (
     <>
       <div className="inspector-intro">
@@ -17,7 +17,7 @@ export function WorkspaceProperties({ provider, scenario }) {
           <dt>测试场景</dt>
           <dd>{scenarios[scenario]}</dd>
           <dt>商城</dt>
-          <dd>FlowGuard Demo</dd>
+          <dd>{shops[shop]}</dd>
           <dt>初始状态</dt>
           <dd>
             <StatusDot status="DRAFT" /> 待生成计划

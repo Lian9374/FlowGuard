@@ -14,6 +14,7 @@ from . import console_store as store
 from .durable import run_lock
 from .resilient import Runtime, run_locked, save_json
 from .shop import initialize
+from .adapters import get_adapter
 
 
 class WebRuntime(Runtime):
@@ -67,11 +68,11 @@ def execute(task):
     if not manifest_path.exists():
         manifest = {'run_id': task['run_id'], 'task_id': task['id'], 'sku': plan['sku'],
                     'candidates': plan['candidates'] or [plan['sku']], 'plan': plan, 'plan_version': task['confirmed_version'],
-                    'scenario': task['scenario'], 'provider': task['provider'], 'max_steps': 60, 'max_calls': 60,
+                    'scenario': task['scenario'], 'shop': plan.get('shop','classic'), 'provider': task['provider'], 'max_steps': 60, 'max_calls': 60,
                     'timeout': 300, 'call_timeout': 30, 'max_retries': 2}
         # Create database before publishing manifest; never reinitialize an existing business DB.
         if not (directory / 'shop.sqlite3').exists():
-            initialize(directory / 'shop.sqlite3')
+            get_adapter(manifest['shop']).initialize(directory / 'shop.sqlite3')
         save_json(directory / 'report.json', {'status': 'INCONCLUSIVE', 'run_id': task['run_id'], 'reason': 'Initialized'})
         save_json(manifest_path, manifest)
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))

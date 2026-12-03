@@ -24,6 +24,7 @@ export default function App() {
   const [prompt, setPrompt] = useState(
     "创建一个售价99元、库存10的商品，把库存改为0，再检查同一商品前台是否已售罄且无法购买。",
   );
+  const [shop, setShop] = useState("classic");
   const [provider, setProvider] = useState("scripted"),
     [scenario, setScenario] = useState("healthy"),
     [busy, setBusy] = useState(false),
@@ -77,7 +78,7 @@ export default function App() {
   }
   function generatePlan() {
     return act(async () => {
-      const t = await post("/tasks", { prompt, provider, scenario });
+      const t = await post("/tasks", { prompt, provider, scenario, shop });
       setId(t.id);
       setTask(t);
       setPlan(t.plan);
@@ -140,6 +141,8 @@ export default function App() {
               <>
                 <TaskComposer
                   {...{
+                    shop,
+                    setShop,
                     prompt,
                     setPrompt,
                     provider,
@@ -174,7 +177,7 @@ export default function App() {
           <section className="inspector" aria-label="任务属性">
             {!task ? (
               <>
-                <WorkspaceProperties {...{ provider, scenario }} />
+                <WorkspaceProperties {...{ provider, scenario, shop }} />
               </>
             ) : (
               <>
