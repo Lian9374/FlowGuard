@@ -23,4 +23,6 @@ eval命令验证正常、提交超时、业务缺陷；执行器出现INCONCLUSI
 
 涉及业务判定或写入恢复时，请覆盖对象不明确、提交结果不确定、重复写入等边界。修改提示或预算后应生成新冻结配置，不覆盖旧评测。PR说明改变的行为、验证方式和限制。
 
+涉及商城适配器时再运行 `python scripts/validate_adapters.py`，覆盖两个商城及真实进程重启。CI 使用 `requirements.ci.txt`，只安装带 SHA-256 校验的 wheel。更新依赖时，先审核 `requirements.lock.txt` 的版本，再执行 `python scripts/update_ci_lock.py` 从 PyPI 生成对应 wheel 哈希，并一起提交这两个文件；不要直接去掉 CI 的哈希校验。
+
 不要提交.env、真实密钥、数据库、截图/trace中的账号信息、个人运行日志或本机路径配置。公开问题只需最小复现、脱敏报错、系统版本和预期/实际结果。

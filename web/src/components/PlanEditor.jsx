@@ -1,5 +1,5 @@
 import React from "react";
-import { scenarios } from "../constants.js";
+import { scenarios, shops } from "../constants.js";
 import { money } from "../utils.js";
 export function PlanEditor({
   task,
@@ -26,7 +26,8 @@ export function PlanEditor({
             </span>
           </div>
           <div className="metadata">
-            {scenarios[task.scenario]} · {task.provider}
+            {shops[plan.shop || "classic"]} · {scenarios[task.scenario]} ·{" "}
+            {task.provider}
           </div>
           <label>
             操作目标

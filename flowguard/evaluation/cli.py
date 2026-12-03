@@ -49,7 +49,7 @@ def arguments(commands):
 
 
 def source_hashes():
-    paths=list(DATA.glob('*.py'))+[ROOT/'flowguard'/name for name in ['agent.py','browser.py','checker.py','providers.py','resilient.py','shop.py','durable.py','__main__.py']]+[DATA/'dev.json',DATA/'eval.json',DATA/'scoring.json',ROOT/'pyproject.toml',ROOT/'requirements.lock.txt']
+    paths=list(DATA.glob('*.py'))+[ROOT/'flowguard'/name for name in ['agent.py','browser.py','checker.py','providers.py','resilient.py','shop.py','harbor_shop.py','adapters.py','durable.py','__main__.py']]+[DATA/'dev.json',DATA/'eval.json',DATA/'scoring.json',ROOT/'pyproject.toml',ROOT/'requirements.lock.txt']
     return {str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 

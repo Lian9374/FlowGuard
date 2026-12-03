@@ -15,6 +15,7 @@ class Fields(BaseModel):
 
 
 class Plan(BaseModel):
+    shop: Literal['classic','harbor'] = 'classic'
     model_config = ConfigDict(extra='forbid', strict=True)
     operation: Literal['create', 'update', 'inspect']
     sku: str | None

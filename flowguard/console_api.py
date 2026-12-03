@@ -25,6 +25,7 @@ def startup():
 
 
 class Create(BaseModel):
+    shop: Literal['classic','harbor'] = 'classic'
     prompt: str = Field(min_length=3, max_length=3000)
     provider: Literal['scripted', 'openai'] = 'scripted'
     scenario: str = 'healthy'
@@ -63,6 +64,7 @@ def create(data: Create):
     task_id = uuid.uuid4().hex
     try:
         plan = draft(data.prompt, data.provider, 'FG-' + task_id, data.scenario)
+        plan['shop'] = data.shop
     except Exception as exc:
         raise HTTPException(422, '无法生成计划，请补充目标或检查模型配置：' + str(exc)) from None
     with store.connect() as db:
@@ -109,6 +111,9 @@ def revise(task_id: str, data: Revise):
             raise HTTPException(409, '计划已变化或已确认，请刷新')
         try:
             body = normalize(data.plan, task['scenario'])
+            old = db.execute('SELECT body FROM fg_plans WHERE task_id=%s AND version=%s',(task_id,task['plan_version'])).fetchone()['body']
+            if body['shop'] != old.get('shop','classic'):
+                raise ValueError('测试站点已绑定，请新建任务选择另一商城')
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         version = data.version + 1
